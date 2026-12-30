@@ -1,10 +1,8 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import mongoose from "mongoose";
 import { z } from "zod";
 import { VisitorSession } from "../models/VisitorSession.js";
 import { ActivityLog } from "../models/ActivityLog.js";
 import { requireAdminAuth } from "../middleware/auth.middleware.js";
-import { AppError } from "../middleware/error.middleware.js";
 import { sendPushToAdmins } from "../services/push.service.js";
 import type { AuthenticatedRequest } from "../types/index.js";
 
@@ -371,48 +369,6 @@ router.get(
         recentVisitors,
         recentActivity,
       });
-    } catch (err) {
-      next(err);
-    }
-  }
-);
-
-// Admin only: Clear all audit logs
-router.delete(
-  "/activity",
-  requireAdminAuth,
-  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      if (req.user?.role !== "admin") {
-        throw new AppError("Only admin users can clear audit logs", 403);
-      }
-      const result = await ActivityLog.deleteMany({});
-      res.json({
-        success: true,
-        deletedCount: result.deletedCount,
-        message: "Audit logs cleared",
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-);
-
-// Admin only: Delete a single audit log entry
-router.delete(
-  "/activity/:id",
-  requireAdminAuth,
-  async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-    try {
-      if (req.user?.role !== "admin") {
-        throw new AppError("Only admin users can delete audit logs", 403);
-      }
-      const id = String(req.params.id ?? "");
-      if (!mongoose.isValidObjectId(id)) {
-        throw new AppError("Invalid activity log ID", 400);
-      }
-      await ActivityLog.findByIdAndDelete(id);
-      res.json({ success: true, message: "Audit log entry deleted" });
     } catch (err) {
       next(err);
     }
