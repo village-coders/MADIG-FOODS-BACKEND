@@ -87,7 +87,7 @@ const orderSchema = new Schema<IOrder>(
     },
     subtotal: { type: Number, required: true },
     totalAmount: { type: Number, required: true },
-    currency: { type: String, default: "USD" },
+    currency: { type: String, default: "GBP" },
     paymentProvider: { type: String, enum: ["paypal"], default: "paypal" },
     paypalOrderId: { type: String, required: true, index: true },
     paypalCaptureId: { type: String },

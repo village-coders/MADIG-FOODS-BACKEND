@@ -24,7 +24,7 @@ services:
       - key: PAYPAL_CLIENT_SECRET
         sync: false
       - key: PAYPAL_CURRENCY
-        value: USD
+        value: GBP
       - key: RESEND_API_KEY
         sync: false
       - key: SMTP_HOST

@@ -4,6 +4,7 @@ import { nanoid } from "nanoid";
 import { Product } from "../models/Product.js";
 import { SalesLink } from "../models/SalesLink.js";
 import { Order, type IOrderItem } from "../models/Order.js";
+import { getActiveStoreCurrency } from "../models/StoreSettings.js";
 import { AppError } from "../middleware/error.middleware.js";
 import {
   capturePayPalOrder,
@@ -19,12 +20,20 @@ import { sendPushToAdmins, sendPushToCustomer } from "../services/push.service.j
 
 const router = Router();
 
-// Public: PayPal SDK config for frontend
-router.get("/config", (_req, res: Response) => {
-  res.json({
-    success: true,
-    ...getPayPalClientConfig(),
-  });
+// Public: PayPal SDK config for frontend (uses live store currency, defaulting to GBP)
+router.get("/config", async (_req, res: Response, next: NextFunction) => {
+  try {
+    const storeCurrency = await getActiveStoreCurrency();
+    const paypalCurrency = storeCurrency === "NGN" ? "GBP" : storeCurrency;
+    res.json({
+      success: true,
+      ...getPayPalClientConfig(),
+      currency: paypalCurrency,
+      storeCurrency,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Public (No login): Create PayPal Order for either Direct Sales Link or Storefront Cart
@@ -114,9 +123,12 @@ router.post("/create-order", async (req, res: Response, next: NextFunction) => {
         ? `MADIG FOODS - ${orderItems[0]?.productName}`
         : `MADIG FOODS Order (${orderItems.length} items)`;
 
+    const storeCurrency = await getActiveStoreCurrency();
+    const paypalCurrency = storeCurrency === "NGN" ? "GBP" : storeCurrency;
+
     const paypalResult = await createPayPalOrder({
       amount: totalAmount,
-      currency: env.PAYPAL_CURRENCY,
+      currency: paypalCurrency,
       referenceId: orderNumber,
       description: summaryDescription,
       customerEmail: data.customerEmail,
@@ -133,7 +145,7 @@ router.post("/create-order", async (req, res: Response, next: NextFunction) => {
       items: orderItems,
       subtotal,
       totalAmount,
-      currency: env.PAYPAL_CURRENCY,
+      currency: storeCurrency,
       paymentProvider: "paypal",
       paypalOrderId: paypalResult.paypalOrderId,
       paymentStatus: "pending",
@@ -146,7 +158,7 @@ router.post("/create-order", async (req, res: Response, next: NextFunction) => {
       orderNumber: order.orderNumber,
       paypalOrderId: paypalResult.paypalOrderId,
       amount: totalAmount,
-      currency: env.PAYPAL_CURRENCY,
+      currency: storeCurrency,
       mode: paypalResult.mode,
     });
   } catch (err) {
@@ -228,9 +240,18 @@ router.post("/capture-order", async (req, res: Response, next: NextFunction) => 
     order.paypalCaptureId = capture.captureId;
     await order.save();
 
+    const currencySym =
+      order.currency === "GBP"
+        ? "£"
+        : order.currency === "EUR"
+          ? "€"
+          : order.currency === "NGN"
+            ? "₦"
+            : "$";
+
     // Send real-time PWA push notifications to Admins & Customer
     void sendPushToAdmins({
-      title: `New Order ${order.orderNumber} ($${order.totalAmount.toFixed(2)})`,
+      title: `New Order ${order.orderNumber} (${currencySym}${order.totalAmount.toFixed(2)})`,
       body: `${order.customerEmail} paid via ${
         order.source === "sales_link" ? "Direct Sales Link" : "Storefront"
       }.`,
@@ -240,7 +261,7 @@ router.post("/capture-order", async (req, res: Response, next: NextFunction) => 
 
     void sendPushToCustomer(order.customerEmail, {
       title: `Order ${order.orderNumber} Confirmed!`,
-      body: `Thank you for your MADIG FOODS order ($${order.totalAmount.toFixed(2)}). Tap to track status.`,
+      body: `Thank you for your MADIG FOODS order (${currencySym}${order.totalAmount.toFixed(2)}). Tap to track status.`,
       url: "/account",
       tag: `order-${order.orderNumber}`,
     });

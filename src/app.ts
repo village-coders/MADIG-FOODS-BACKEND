@@ -16,6 +16,7 @@ import customerRoutes from "./routes/customer.routes.js";
 import slideRoutes from "./routes/slide.routes.js";
 import analyticsRoutes from "./routes/analytics.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import settingsRoutes from "./routes/settings.routes.js";
 
 export function createApp() {
   const app = express();
@@ -110,6 +111,7 @@ export function createApp() {
   app.use("/api/slides", slideRoutes);
   app.use("/api/analytics", analyticsRoutes);
   app.use("/api/notifications", notificationRoutes);
+  app.use("/api/settings", settingsRoutes);
 
   app.use(errorHandler);
 

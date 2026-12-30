@@ -13,7 +13,7 @@ const envSchema = z.object({
   PAYPAL_MODE: z.enum(["sandbox", "live"]).default("sandbox"),
   PAYPAL_CLIENT_ID: z.string().optional().default(""),
   PAYPAL_CLIENT_SECRET: z.string().optional().default(""),
-  PAYPAL_CURRENCY: z.string().length(3).default("USD"),
+  PAYPAL_CURRENCY: z.string().length(3).default("GBP"),
   SMTP_HOST: z.string().optional().default(""),
   SMTP_PORT: z.coerce.number().optional().default(587),
   SMTP_USER: z.string().optional().default(""),
