@@ -33,11 +33,6 @@ function parseInitialAdminsFromEnv(): InitialAdminConfig[] {
 }
 
 export async function seedInitialDataIfEmpty(): Promise<void> {
-  // Remove legacy demo accounts if present
-  await User.deleteMany({
-    email: { $in: ["admin@madigfoods.com", "manager@madigfoods.com"] },
-  });
-
   // Normalize any legacy superadmin role to admin
   await User.updateMany({ role: "superadmin" }, { $set: { role: "admin" } });
 
