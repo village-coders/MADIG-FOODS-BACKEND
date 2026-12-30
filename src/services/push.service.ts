@@ -42,7 +42,7 @@ export interface PushMessagePayload {
 async function deliverToSubscriptions(
   subs: Array<{ _id: unknown; endpoint: string; keys: { p256dh: string; auth: string } }>,
   payload: PushMessagePayload
-): Promise<{ sent: number; failed: number }> {
+): Promise<{ sent: number; failed: number; lastError?: string }> {
   ensureVapidReady();
 
   const body = JSON.stringify({
@@ -56,6 +56,7 @@ async function deliverToSubscriptions(
 
   let sent = 0;
   let failed = 0;
+  let lastError: string | undefined;
 
   await Promise.all(
     subs.map(async (sub) => {
@@ -74,15 +75,29 @@ async function deliverToSubscriptions(
           typeof err === "object" && err !== null && "statusCode" in err
             ? (err as { statusCode?: number }).statusCode
             : undefined;
-        // Remove expired or revoked subscriptions cleanly
-        if (statusCode === 404 || statusCode === 410) {
+        const errBody =
+          typeof err === "object" && err !== null && "body" in err
+            ? String((err as { body?: unknown }).body || "")
+            : err instanceof Error
+              ? err.message
+              : "Push delivery failed";
+        lastError = statusCode ? `HTTP ${statusCode}: ${errBody}` : errBody;
+
+        // Remove expired, revoked, or VAPID-key-mismatched subscriptions cleanly
+        if (
+          statusCode === 400 ||
+          statusCode === 401 ||
+          statusCode === 403 ||
+          statusCode === 404 ||
+          statusCode === 410
+        ) {
           await PushSubscription.deleteOne({ _id: sub._id }).catch(() => undefined);
         }
       }
     })
   );
 
-  return { sent, failed };
+  return { sent, failed, lastError };
 }
 
 export async function sendPushToAdmins(payload: PushMessagePayload) {

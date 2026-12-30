@@ -152,6 +152,7 @@ router.post(
       const data = broadcastSchema.parse(req.body);
       let sent = 0;
       let failed = 0;
+      let lastError: string | undefined;
 
       if (data.target === "customers" || data.target === "all") {
         const r = await sendPushToAllCustomers({
@@ -162,6 +163,7 @@ router.post(
         });
         sent += r.sent;
         failed += r.failed;
+        if (r.lastError) lastError = r.lastError;
       }
 
       if (data.target === "admins" || data.target === "all") {
@@ -173,6 +175,7 @@ router.post(
         });
         sent += r.sent;
         failed += r.failed;
+        if (r.lastError) lastError = r.lastError;
       }
 
       await logAdminActivity({
@@ -183,11 +186,18 @@ router.post(
         entityType: "notification",
       });
 
+      const message =
+        sent > 0
+          ? `Delivered to ${sent} device(s)`
+          : failed > 0
+            ? `Failed to deliver (${lastError || "stale subscription cleared — re-enable alerts on your device"})`
+            : `No subscribed devices found for "${data.target}". Tap "Enable Alerts" on a device first.`;
+
       res.json({
         success: true,
         sent,
         failed,
-        message: `Delivered to ${sent} device(s)`,
+        message,
       });
     } catch (err) {
       next(err);
